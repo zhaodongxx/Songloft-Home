@@ -9,7 +9,7 @@
 ~~~sh
 git clone -b home/realtime https://github.com/zhaodongxx/songloft-plugin-miot.git
 cd songloft-plugin-miot
-git checkout 84f907c38fcb166226d8f6010709aca73fe1c5af
+git checkout cfefbaabfb2fa82c07788e48f78051b055683a33
 npm ci
 npm ci --prefix frontend
 npm run build
@@ -19,7 +19,7 @@ npm run validate
 
 ## 2. 配置 Home
 
-回到 Home 根目录，复制 .env.example 为 .env。仅将服务地址设为信任的 Songloft 本机地址，默认 http://127.0.0.1:58091，不带 API 后缀。SONGLOFT_USER 是唯一登录用户，需具备插件和曲库管理权限。密码仅在网页输入。HOME_TZ 使用 IANA 时区名。设备定时计划仍按宿主时区。
+回到 Home 根目录，复制 .env.example 为 .env。将服务地址设为可信的 Songloft 地址，跨主机时使用 HTTPS，默认 http://127.0.0.1:58091，不带 API 后缀。SONGLOFT_USER 是唯一登录用户，需具备插件和曲库管理权限。密码仅在网页输入。HOME_TZ 使用 IANA 时区名。设备定时计划仍按宿主时区。
 
 MUSIC_ROOT 必须与 Songloft 返回的音乐绝对路径一致，不可指定整个磁盘。HOME_UID 和 HOME_GID 使用有曲库读写权限的非 root 数字用户和组。预先创建 HOME_STATE 并限制为该用户可读写，确保 Songloft 能读到新增音频。以下为默认路径示例，请替换 UID/GID。
 
@@ -31,14 +31,14 @@ docker compose ps
 curl -fsS http://127.0.0.1:58193/home/ | head
 ~~~
 
-Home 固定监听本机 58193，插件回调同一地址。Songloft 使用独立桥接容器时，不能直接用本方案。不要将内部服务绑定到公网。
+Home 监听本机 58193，插件无需访问这个端口。Songloft 可运行在独立容器中，确保 Home 能访问 API，并以同一绝对路径挂载曲库。不要公开 58193。
 
 ## 3. 对外入口
 
-将 deploy/home.conf 的内容放入已有 HTTPS server 块，检查 nginx -t 后重载。只转发 /home/，禁止代理 /internal/。Secure Cookie 需要 HTTPS。首次登录后检查内容库，再用设置中的语音预览测试别名。将同一条口令说给音箱，核对是否双播、停后是否自行续播。
+将 deploy/home.conf 的内容放入已有 HTTPS server 块，检查 nginx -t 后重载。只转发 /home/，禁止代理 /internal/。Secure Cookie 需要 HTTPS。首次登录后在设置中启用家庭模式并检查内容库，再用设置中的语音预览测试别名。将同一条口令说给音箱，核对是否双播、停后是否自行续播。
 
-- 无音箱时先在插件后台检查受管设备。Home 与插件配对要求至少一个受管设备，新增后刷新网页。
-- 出现配对错误时核对 109 插件版本与网络命名空间，检查服务日志。旧版 108 不兼容。重置密钥时先停止 Home，妥善备份并移走数据目录中的 bridge.key，重新启动并登录。
+- 没有受管设备时，先在插件后台添加音箱。启用家庭模式会影响同一插件实例下的所有设备。
+- 同步失败时核对家庭版 110、API 地址、设备和权限，修复后点重新同步。旧版 109 不兼容。首次测试可暂时停止 Home，验证插件仍能按已保存的别名点播，再启动 Home 检查记录。
 - 上传失败时检查两个进程的文件访问权限、FFmpeg、磁盘余量与代理请求体限制。永久删除会删除文件。
 - 启用 AI 前，先在插件后台配置模型，再到 Home 的 AI 伙伴选择角色，检查预算设置和价格。
 

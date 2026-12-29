@@ -3,12 +3,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 import insights as m
-from insights import internal, handle
+from insights import handle
 
 with tempfile.TemporaryDirectory() as tmp:
     m.STATE = Path(tmp)
     m.init()
-    s = internal("setup", {})
+    s = m.profile()
     assert [r["name"] for r in s["roles"]] == ["小智", "孔老师", "月亮老师"]
     cfg = handle("config", {})["prefs"]
     cfg.update(budget=0.001, stop=True, offpeak=False)
@@ -29,13 +29,9 @@ with tempfile.TemporaryDirectory() as tmp:
         )
     )
     handle("label", dict(ids=[2], aliases="小虫"))
-    for name, ids in [
-        ("小虫", [2]),
-        ("秋天", []),
-        ("绘本", [1, 2, 3, 4]),
-        ("小熊", []),
-    ]:
-        assert internal("lookup", dict(name=name, bare=True)) == ids
+    tracks = {x["id"]:x for x in m.profile()["tracks"]}
+    assert tracks[2]["aliases"]=="小虫" and "绘本" in tracks[2]["tags"]
+    assert "file_path" not in tracks[2]
     u = dict(
         id="c1",
         role="小智",
@@ -47,10 +43,10 @@ with tempfile.TemporaryDirectory() as tmp:
             prompt_tokens=1000, completion_tokens=100, prompt_cache_hit_tokens=100
         ),
     )
-    internal("usage", u)
-    internal("usage", u)
-    assert internal("setup", {})["blocked"]
-    internal("route", dict(route="native", miss="小熊"))
+    m.ingest([dict(key="test",at=m.time.time()*1000,op="usage",data=u)])
+    m.ingest([dict(key="test",at=m.time.time()*1000,op="usage",data=u)])
+    assert m.profile()["blocked"]
+    m.ingest([dict(key="test2",at=m.time.time()*1000,op="route",data=dict(route="native",miss="小熊"))])
     handle("wanted", dict(word="小熊", add=True))
     with m.db() as c:
         for t, p in [(0, 1), (5, 6), (10, 50), (15, 55), (45, 60)]:

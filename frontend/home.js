@@ -147,6 +147,7 @@ async function init() {
   device.hidden = !T;
   nav.hidden = false;
   await show(page);
+  if (d.syncWarning) toast(d.syncWarning);
 }
 device.onchange = () => {
   T = D.devices.find((v) => v.device_id === device.value);
@@ -983,6 +984,14 @@ function settings() {
   view.innerHTML =
     '<h1>家庭管理</h1><div class="card">' +
     row("devices", "音箱设备", e(T?.name || "未选择")) +
+    row(
+      "publishing",
+      "家庭模式",
+      D.syncWarning ||
+        (D.publishing
+          ? "已启用 · 同步配置或恢复原版指令"
+          : "未启用 · 使用插件原有语音指令"),
+    ) +
     row("voice", "语音助手", voiceState()) +
     row("tab2", "AI 伙伴与唤醒词", e(activeNames())) +
     row("commands", "自定义口令", D.commands.length + " 条规则") +
@@ -1106,6 +1115,27 @@ let curr;
 async function act(a) {
   const [k, j] = a.split(":"),
     i = Number(j);
+  if ((k==="ask"||k==="match") && D.publishing===false) {
+    return toast("请先到设置 → 家庭模式，启用并同步");
+  }
+  if (k === "publishing") {
+    return pop(
+      "家庭模式",
+      "<p>启用后，所有受管音箱共用家庭曲库。插件会保存角色提示词、家庭偏好、预算和曲目索引，关闭 Home 后仍可点播。</p><small>音频文件留在 Songloft。关闭家庭模式会移除插件中的家庭配置，恢复原版指令，Home 内的资料不会删除。</small>" +
+        btn(
+          "setPublishing:1",
+          D.publishing ? "重新同步" : "启用并同步",
+          "primary",
+        ) +
+        (D.publishing ? btn("setPublishing:0", "关闭家庭模式", "danger") : ""),
+    );
+  }
+  if (k === "setPublishing") {
+    await api("publish", { enabled: i === 1 });
+    await init();
+    if (!D.syncWarning) toast(i ? "家庭配置已同步" : "已恢复原版指令");
+    return;
+  }
   if (k === "findTracks") {
     if (!$("#findBar").hidden) return act("clear");
     $("#findBar").hidden = false;

@@ -18,7 +18,6 @@ import media
 ROOT = Path(os.getenv("MUSIC_ROOT", "/var/lib/songloft/music")).resolve()
 BASE = os.getenv("SONGLOFT_URL","http://127.0.0.1:58091").rstrip("/") + "/api/v1/"
 PUBLIC = Path(__file__).resolve().parent.parent / "frontend"
-BRIDGE_KEY = secrets.token_hex(32)
 ASSETS = {"index.html":"text/html","app.webmanifest":"application/manifest+json",
           "home.js":"text/javascript","family.js":"text/javascript","style.css":"text/css",
           "mark.svg":"image/svg+xml","land.svg":"image/svg+xml"}
@@ -183,6 +182,27 @@ def combine_status(local, device):
     return p
 
 
+sync_lock = threading.RLock()
+
+
+def pull(mi,device):
+    with sync_lock:
+        ack=None
+        for _ in range(11):
+            result=mi("family",dict(**device,op="pullEvents",ack=ack))
+            check(isinstance(result.get("events"),list),"需要家庭插件 110 或更新版本")
+            events=result["events"]
+            if not events:
+                return
+            insights.ingest(events)
+            ack=events[-1]["key"]
+
+
+def publish(mi, device, enabled):
+    result=mi("family",dict(**device,op="publishProfile",profile=insights.profile() if enabled else None))
+    check(result.get("saved") is True,"请检查家庭版插件是否已升级到 110")
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -249,18 +269,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(data)
                 return
-        if r.path.startswith("/internal/"):
-            if not secrets.compare_digest(self.headers.get("X-Home-Key","").encode(), BRIDGE_KEY.encode()):
-                return self.send({},403)
-            check(
-                self.command == "POST"
-                and n < 32768
-                and not self.headers.get("Origin")
-                and self.headers.get_content_type() == "application/json"
-            )
-            return self.send(
-                insights.internal(r.path[10:], json.loads(self.rfile.read(n)))
-            )
         check(r.path.startswith("/home/api/"))
         op = r.path[10:]
         if op not in ("download", "art"):
@@ -323,13 +331,34 @@ class Handler(BaseHTTPRequestHandler):
             ]
             return pairs
 
+        if op == "publish":
+            on=b.get("enabled")
+            check(type(on) is bool)
+            with sync_lock:
+                devices=target()
+                check(devices,"请先添加受管音箱")
+                if on:
+                    insights.sync(api)
+                pull(mi,devices[0])
+                publish(mi,devices[0],on)
+                with insights.db() as c:
+                    c.execute("insert or replace into publishing values(1,?)",(int(on),))
+            return self.send(dict(enabled=on))
+
         if op == "init":
             c = mi("config")
             a = mi("chat/config")
             devices = target()
-            if devices:
-                paired = mi("family", dict(**devices[0],op="pairHome",key=BRIDGE_KEY))
-                check(paired and paired.get("paired"), "请安装 Home 配套的家庭版插件")
+            warning=""
+            with sync_lock:
+                active=insights.enabled()
+                if devices and active:
+                    try:
+                        pull(mi,devices[0])
+                        insights.sync(api)
+                        publish(mi,devices[0],True)
+                    except Exception:
+                        warning="家庭配置同步失败，请检查插件版本后重新同步"
             policies = {}
             for dev in devices:
                 try:
@@ -339,6 +368,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(
                 dict(
                     devices=devices,
+                    publishing=active, syncWarning=warning,
                     policies=policies,
                     **insights.handle("config", {}),
                     listen=c["conversation_monitor_enabled"],
@@ -361,7 +391,17 @@ class Handler(BaseHTTPRequestHandler):
             "recent",
             "config",
         ):
-            return self.send(insights.handle(op, b))
+            result=insights.handle(op,b)
+            if op in ("prefs","label","retag"):
+                with sync_lock:
+                    if insights.enabled():
+                        devices=target()
+                        if devices:
+                            try:
+                                publish(mi,devices[0],True)
+                            except Exception:
+                                raise ValueError("本地已保存，插件同步失败，请到设置重新同步")
+            return self.send(result)
         if op == "listening":
             with insights.db() as c:
                 plays = {r[0]: r[1] for r in c.execute(
@@ -695,6 +735,11 @@ class Handler(BaseHTTPRequestHandler):
         query = "?" + url.urlencode(dest)
         timer = "voice-commands/sleep-timer"
         if op == "status":
+            if insights.enabled():
+                try:
+                    pull(mi,dest)
+                except Exception:
+                    pass
             try:
                 local = mi("player/status" + query)
             except Exception:
@@ -749,13 +794,5 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     insights.STATE.mkdir(parents=True,exist_ok=True)
-    keyfile=insights.STATE/"bridge.key"
-    if not keyfile.exists():
-        with keyfile.open("x",encoding="ascii") as file:
-            file.write(BRIDGE_KEY)
-        keyfile.chmod(0o600)
-    BRIDGE_KEY=keyfile.read_text(encoding="ascii").strip()
-    if not re.fullmatch("[a-f0-9]{64}",BRIDGE_KEY):
-        raise ValueError("Invalid bridge.key")
     insights.init()
     ThreadingHTTPServer(("127.0.0.1", 58193), Handler).serve_forever()

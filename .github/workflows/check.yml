@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: zhaodongxx/songloft-plugin-miot
-          ref: 84f907c38fcb166226d8f6010709aca73fe1c5af
+          ref: cfefbaabfb2fa82c07788e48f78051b055683a33
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:

@@ -20,6 +20,7 @@ const sent=[]
 
 mock.track={song:{...catalog[0],title:"饥饿的毛毛虫",format:"M4A",aliases:"毛毛虫",tags:"绘本",duration:316},tags:["绘本","英语","故事"],lists:[{id:1,name:"收藏"},{id:10,name:"中文绘本小故事",count:12,selected:true},{id:11,name:"英语启蒙小故事",count:12}]}
 await p.route("https://home.test/home/**",r=>{const file=r.request().url().split('/').pop()||"index.html";if(file.startsWith("upload?")){const u=new URL(r.request().url());mock.jobs=[{key:u.searchParams.get("key"),track:1,busy:false}];return r.fulfill({json:{offset:u.searchParams.has("probe")?0:3}})}
+if(file==="publish"){mock.init.publishing=r.request().postDataJSON().enabled;return r.fulfill({json:{enabled:mock.init.publishing}})}
 if(["queue","mode","control","deleteTrack","create","add","newtag"].includes(file))sent.push([file,r.request().postDataJSON()])
 if(file.startsWith("art?"))return r.fulfill({path:"frontend/land.svg"})
 return fs.existsSync("frontend/"+file)?r.fulfill({path:"frontend/"+file}):r.fulfill({json:mock[file]||{}})})
@@ -27,6 +28,11 @@ await p.goto("https://home.test/home/")
 await p.waitForSelector("#player .idle")
 const click=a=>p.click('[data-a="'+a+'"]')
 const tap=a=>p.click('#tray [data-t="'+a+'"]')
+await click("tab3");await click("publishing");await click("setPublishing:1");
+await p.waitForSelector("#modal",{state:"hidden"})
+assert(mock.init.publishing)
+await click("publishing");await click("setPublishing:0");await p.waitForSelector("#modal",{state:"hidden"})
+assert(!mock.init.publishing);await click("tab0")
 assert.equal(await p.locator("nav > button").count(),3)
 assert.equal(await p.locator("[data-a=upload]").count(),0)
 await click("hub"); await click("list:17");await click("album");await click("pin:17")

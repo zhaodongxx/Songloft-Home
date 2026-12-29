@@ -4,4 +4,8 @@ A community extension for families who use Songloft and Xiaomi smart speakers. U
 
 [Chinese guide](README.md) · [Installation](docs/install.md) · [Privacy](SECURITY.md)
 
-This beta requires an existing Linux Songloft installation, the matching [community MIoT fork](https://github.com/zhaodongxx/songloft-plugin-miot/tree/home/realtime), a shared host network namespace, writable media paths and an HTTPS reverse proxy. Back up the original plugin first. Configure .env from .env.example, run docker compose up -d --build and add deploy/home.conf to an HTTPS server. Never expose /internal/. Sign in at /home/ after managing a speaker in the plugin. Test with a disposable library. Native speech may start before the local track takes over.
+Install the [community MIoT plugin](https://github.com/zhaodongxx/songloft-plugin-miot/tree/home/realtime) on Songloft to use the stock voice dispatcher without Home. Back up the official plugin before replacing it. They use the same plugin ID.
+
+For the optional management UI, configure .env from .env.example, mount the music directory at the same absolute path, run docker compose up -d --build on Linux and add deploy/home.conf to your HTTPS server. Visit /home/ and enable family mode in settings.
+
+Home 0.2.0-beta pushes a profile to plugin 2026.12.29.110 and pulls usage events. No reverse connection is needed. Stopping Home preserves the last profile. Disable family mode before uninstalling Home to restore stock routing. Test on your own firmware before replacing a working setup.

@@ -108,6 +108,8 @@ def db():
 def init():
     with db() as c:
         c.executescript("""
+  CREATE TABLE IF NOT EXISTS delivery (id text primary key, stamp real);
+  CREATE TABLE IF NOT EXISTS publishing (id integer primary key, enabled integer);
   CREATE TABLE IF NOT EXISTS settings (id integer primary key,data text,start text);
   CREATE TABLE IF NOT EXISTS tracks (id integer primary key,data text,tags text default '',aliases text default '',active integer default 1);
   CREATE TABLE IF NOT EXISTS plays (id integer primary key,day text,hour int,song int,secs real,covered real,duration real,stamp real);
@@ -263,56 +265,6 @@ def sync(api, paths=None):
         return catalog(c)
 
 
-def clean(s):
-    return re.sub(r"[\s，,。！!？?：:、《》]", "", (s or "").lower())
-
-
-def lookup(c, q, bare):
-    q = clean(q)
-    if not q or len(q) > 100:
-        return []
-    items = catalog(c)
-
-    def find(k):
-        exact = []
-        groups = []
-        partial = []
-        for s in items:
-            i = s["id"]
-            title = clean(s["title"])
-            artist = clean(s["artist"])
-            if not k:
-                return []
-            if k in [
-                title,
-                artist + title,
-                artist + "的" + title,
-                *map(clean, split(s["aliases"])),
-            ]:
-                exact.append(i)
-            if k in [
-                artist,
-                artist + "的歌",
-                clean(s["album"]),
-                clean(s["genre"]),
-                *map(clean, split(s["tags"])),
-            ]:
-                groups.append(i)
-            if len(k) >= 3 and k in title:
-                partial.append(i)
-        if exact:
-            return exact if len(exact) == 1 else []
-        if groups:
-            return sorted(groups)
-        return partial if not bare and len(partial) == 1 else []
-
-    return find(q) or (
-        find(re.sub("^(一首|一段|一个|我的|标签|歌手|专辑|作者)", "", q))
-        if not bare
-        else []
-    )
-
-
 def sample(c, s, now):
     key = s["device"]
     i = int(s["id"])
@@ -340,63 +292,82 @@ def sample(c, s, now):
     samples[key] = (i, now, p, row)
 
 
-def internal(op, b):
+def apply_event(c, op, b, stamp):
+    now=datetime.fromtimestamp(stamp,TZ)
+    if op == "sample":
+        for s in b["samples"]:
+            sample(c, s, stamp)
+    elif op == "route":
+        w = (b.get("miss") or "")[:60]
+        c.execute(
+            "insert into routes values(?,?,?,1) on conflict(day,route,word) do update set n=n+1",
+            (now.date().isoformat(), "miss" if w else b["route"], w),
+        )
+        c.execute(
+            "delete from routes where word!='' and day<?",
+            ((datetime.now(TZ).date() - timedelta(days=90)).isoformat(),),
+        )
+    elif op == "usage":
+        u = b.get("usage") or {}
+        a = u.get("prompt_tokens", u.get("input_tokens"))
+        o = u.get("completion_tokens", u.get("output_tokens"))
+        hit = u.get("prompt_cache_hit_tokens") or (
+            u.get("prompt_tokens_details") or {}
+        ).get("cached_tokens", 0)
+        v = config(c)
+        rates = v["prices"]
+        if v.get("offpeak") and (
+            now.weekday() >= 5 or not (9 <= now.hour < 12 or 14 <= now.hour < 18)
+        ):
+            rates = [x / 2 for x in rates]
+        cost = (
+            ((a - hit) * rates[0] + hit * rates[1] + o * rates[2]) / 1e6
+            if a != None and o != None and all(rates)
+            else None
+        )
+        c.execute(
+            "insert or ignore into calls values(?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                b["id"],
+                now.date().isoformat(),
+                b["role"],
+                b["session"],
+                b["model"],
+                b["ms"],
+                b["ok"],
+                a,
+                o,
+                hit,
+                b.get("cost",cost),
+            ),
+        )
+    else:
+        raise ValueError("未知操作")
+    return {}
+
+
+def ingest(events):
     with db() as c:
-        if op == "setup":
-            return setup(c)
-        if op == "lookup":
-            return lookup(c, b["name"], b["bare"])
-        if op == "sample":
-            for s in b["samples"]:
-                sample(c, s, time.time())
-        elif op == "route":
-            w = (b.get("miss") or "")[:60]
-            c.execute(
-                "insert into routes values(?,?,?,1) on conflict(day,route,word) do update set n=n+1",
-                (day(), "miss" if w else b["route"], w),
-            )
-            c.execute(
-                "delete from routes where word!='' and day<?",
-                ((datetime.now(TZ).date() - timedelta(days=90)).isoformat(),),
-            )
-        elif op == "usage":
-            u = b.get("usage") or {}
-            a = u.get("prompt_tokens", u.get("input_tokens"))
-            o = u.get("completion_tokens", u.get("output_tokens"))
-            hit = u.get("prompt_cache_hit_tokens") or (
-                u.get("prompt_tokens_details") or {}
-            ).get("cached_tokens", 0)
-            v = config(c)
-            rates = v["prices"]
-            now = datetime.now(TZ)
-            if v.get("offpeak") and (
-                now.weekday() >= 5 or not (9 <= now.hour < 12 or 14 <= now.hour < 18)
-            ):
-                rates = [x / 2 for x in rates]
-            cost = (
-                ((a - hit) * rates[0] + hit * rates[1] + o * rates[2]) / 1e6
-                if a != None and o != None and all(rates)
-                else None
-            )
-            c.execute(
-                "insert or ignore into calls values(?,?,?,?,?,?,?,?,?,?,?)",
-                (
-                    b["id"],
-                    day(),
-                    b["role"],
-                    b["session"],
-                    b["model"],
-                    b["ms"],
-                    b["ok"],
-                    a,
-                    o,
-                    hit,
-                    cost,
-                ),
-            )
-        else:
-            raise ValueError("未知操作")
-        return {}
+        for event in events:
+            key=event["key"]
+            stamp=event["at"]/1000
+            if c.execute("insert or ignore into delivery values(?,?)",(key,time.time())).rowcount:
+                apply_event(c,event["op"],event["data"],stamp)
+        c.execute("delete from delivery where stamp<?",(time.time()-90*86400,))
+
+
+def enabled():
+    with db() as c:
+        return bool(c.execute("select 1 from publishing where id=1 and enabled=1").fetchone())
+
+
+def profile():
+    with db() as c:
+        prefs=config(c)
+        now=datetime.now(TZ)
+        return dict(**setup(c), tracks=[{k:t.get(k) for k in ("id","title","artist","genre","album","aliases","tags")} for t in catalog(c)],
+                    prices=prefs["prices"],offpeak=prefs["offpeak"],budget=prefs["budget"],stop=prefs["stop"],
+                    spent=month(c),month=day()[:7],offset=int(now.utcoffset().total_seconds()/60))
 
 
 def report(c, b):
