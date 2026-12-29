@@ -3,7 +3,7 @@ services:
     image: songloft/songloft:2.13.17
     restart: unless-stopped
     ports:
-      - "127.0.0.1:58091:58091"
+      - "${SONGLOFT_BIND:-127.0.0.1}:58091:58091"
     environment:
       ADMIN_USERNAME: ${SONGLOFT_USER:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?run python3 deploy/install.py first}

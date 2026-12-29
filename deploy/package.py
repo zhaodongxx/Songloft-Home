@@ -20,7 +20,9 @@ with zipfile.ZipFile(kit,"w",zipfile.ZIP_DEFLATED) as z:
     for name in files:
         z.write(root/name,name)
     z.write(plugin,"miot.jsplugin.zip")
-    for f in (root/"plugins/miot").rglob("*LICENSE*"):
+    for rel in subprocess.check_output(["git","ls-files","plugins/miot"],cwd=root).decode().splitlines():
+        if "LICENSE" not in rel: continue
+        f=root/rel
         if f.is_file() and not {"node_modules","dist"}.intersection(f.parts):
             z.write(f,f.relative_to(root))
     z.write(root/"plugins/miot/README.md","plugins/miot/README.md")

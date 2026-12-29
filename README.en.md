@@ -1,11 +1,12 @@
 # Songloft Home
 
-A community extension for families who use Songloft and Xiaomi smart speakers. Upload your own recordings or extract audio from a video, give tracks short spoken aliases, and play stories by name or tag. Optional AI characters respond to custom names. Native home controls and weather stay with Xiaomi.
+A family audio library for Xiaomi speakers. Upload your recordings or extract audio from video, give stories spoken aliases and organize playlists on your phone. AI characters are optional.
 
-[Chinese guide](README.md) · [Installation](docs/install.md) · [Privacy](SECURITY.md)
+[中文](README.md) · [Install and upgrade](docs/install.md) · [Privacy](SECURITY.md)
 
-Install both components for family voice requests. The [Xiaomi plugin](https://github.com/zhaodongxx/songloft-plugin-miot) handles speaker commands. Home manages spoken aliases, tags and characters and syncs them to the plugin. Back up the official plugin before replacing it as they share the same ID.
+Download songloft-home.zip from [Releases](https://github.com/zhaodongxx/Songloft-Home/releases). The matching Xiaomi plugin is included.
 
-To deploy Home, configure .env from .env.example, mount the music directory at the same absolute path, run docker compose up -d --build on Linux and add deploy/home.conf to your HTTPS server. Visit /home/ and enable family mode in settings.
+- New installation on Linux with Docker Compose v2 and Python 3.9+ — run `python3 deploy/install.py`. Set a strong password, open localhost port 58091, configure a speaker-accessible Songloft URL, link Xiaomi and manage your speaker. Sign in at http://localhost:58193/home/ and follow the setup wizard. Ports default to loopback. Use HTTPS for your phone.
+- Existing Songloft — back up the original plugin and settings, replace it with miot.jsplugin.zip, configure .env from .env.example and use `docker compose -f compose.existing.yaml up -d --build`. Never run two MIoT instances for the same speaker.
 
-Home 0.2.0-beta pushes a profile to plugin 2026.12.29.110 and pulls usage events. No reverse connection is needed. Stopping Home preserves the last profile. Disable family mode before uninstalling Home to restore stock routing. Test on your own firmware before replacing a working setup.
+The [plugin](plugins/miot) caches synchronized profiles. Voice monitoring is optional and affects all managed speakers. Hardware behavior varies by firmware.

@@ -18,4 +18,4 @@ if __name__ == "__main__":
     elif not any(line.startswith("ADMIN_PASSWORD=") for line in Path(".env").read_text().splitlines()):
         sys.exit("检测到已有配置。接入已有服务请使用 compose.existing.yaml。")
     subprocess.run(["docker","compose","up","-d","--build"], check=True)
-    print("请在服务器本机打开 http://localhost:58091 绑定音箱，再到 http://localhost:58193/home/ 完成设置。手机访问请配置 HTTPS 代理。")
+    print("请访问曲库管理端口 58091，设置音箱可访问的服务器地址并绑定设备。再到 http://localhost:58193/home/ 完成设置。手机访问请配置 HTTPS 代理。")

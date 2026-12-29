@@ -1,47 +1,59 @@
-# 安装、诊断与回退
+# 安装、升级与回退
 
-## 1. 确认前提
+需要 Linux、Docker Compose v2 和 Python 3.9 以上。请在独立目录解压发布包，避免覆盖已有配置。全新安装会拉取 Songloft 和 Python 镜像，并下载 FFmpeg 等系统依赖，首次启动需要网络。请使用可信的私人网络。
 
-- 备份 Songloft 数据库、音乐目录、原插件包与插件配置。选择一个测试音箱。家庭版与官方版共享 miot 入口，不能同时安装。
-- 安装 [家庭版](https://github.com/zhaodongxx/songloft-plugin-miot) 的 miot.jsplugin.zip。在 Songloft 插件管理页上传，完成小米账号登录并指定受管设备。插件清单声明最低宿主 2.13.17，实际还需支持插件 SDK 2.32.0。首次测试不要启用 AI。
-- 从源码编译插件可在 Node 22.18+ 环境按下面命令执行，若使用配套离线包可直接取出插件。
+## 全新安装
 
-~~~sh
-git clone https://github.com/zhaodongxx/songloft-plugin-miot.git
-cd songloft-plugin-miot
-git checkout 9551aa5005e4153de0c1470293c17e1bf554ea42
+1. 下载并解压本项目的 songloft-home.zip。在解压目录运行 `python3 deploy/install.py`，输入两次新密码。密码保存在本机权限为 600 的 .env，请勿上传。已有 .env 不会被覆盖。
+2. 执行 `docker compose ps -a`。setup 成功退出是正常现象。脚本检查捆绑插件、等待曲库启动、登录、上传、复查版本并访问插件接口。遇到已有不同版本时会停止，请先备份再手动升级。
+3. 在服务器本机打开 http://localhost:58091 ，以 admin 登录。远程部署见下文。进入设置，填好音箱能访问的服务器地址。在插件管理中打开「家庭音箱」，登录小米账号，设定受管设备。
+4. 在 http://localhost:58193/home/ 使用同一密码登录。选择音箱。启用家庭模式会把配置同步到全部受管音箱。按需开启对话监听，插件将能读取小爱对话。只需手机播放时可以跳过。设置里可重新打开初次设置。
+5. 上传一段自有录音，先点播放，再测试语音别名、停止、未匹配回退和家居控制。使用 AI 前需单独在插件配置模型和密钥，家庭模式下可在 Home 选择角色。
+
+### 远程访问与音箱取流
+
+默认只绑定服务器回环地址。远程管理可通过 SSH 转发后在电脑上打开上面的两个 localhost 地址。
+
+```sh
+ssh -L 58091:127.0.0.1:58091 -L 58193:127.0.0.1:58193 user@server
+```
+
+- **手机**　将 deploy/home.conf 放入已有 Nginx HTTPS 站点的 server 块内，检查配置并重载，访问 `https://你的域名/home/`。登录依赖 Secure Cookie，请勿直接用手机访问 HTTP 的局域网地址。
+- **音箱**　音箱需要能访问 Songloft 本身。推荐在受信局域网另设一个只允许家庭设备访问的反向代理，转发到服务器的 127.0.0.1:58091。将该代理地址填到 Songloft 的服务器地址设置。不要填 localhost、Docker 服务名或 /home/。确保音箱能解析域名并信任证书。
+- **仅限可信局域网的替代做法**　在 .env 设置 SONGLOFT_BIND 为服务器实际的私网 IPv4 地址，例如 `SONGLOFT_BIND=192.168.1.20`，执行 `docker compose up -d`。这会将曲库端口从回环改绑到该地址。此时在 Songloft 设置里填 `http://192.168.1.20:58091`，本机访问和转发也要换成同一 IP。此方式会向局域网开放整个曲库服务，HTTP 没有加密，请限制访问范围。不要使用公网地址或 0.0.0.0。
+
+## 接入已有 Songloft
+
+不要运行全新安装命令。先备份曲库数据库、插件包、插件设置和 Home 的状态目录。当前配套宿主为 Songloft 2.13.17。将安装包中的 miot.jsplugin.zip 上传到原有插件管理页，替换并启用。两者共享 miot 入口，不能并行启用。请保留原有数据，核对账号、受管音箱和定时任务。
+
+```sh
+# 仅在没有 .env 时创建
+test -f .env || cp .env.example .env
+# 编辑 .env 后再执行，按你的实际 UID、GID 和路径替换下一行
+sudo install -d -m 700 -o 1000 -g 1000 /var/lib/songloft-home
+docker compose -f compose.existing.yaml config --quiet
+docker compose -f compose.existing.yaml up -d --build
+```
+
+SONGLOFT_URL 填可信的服务地址，不带 /api/v1。跨主机请使用 HTTPS。SONGLOFT_USER 需要插件和曲库管理权限，密码只在登录时输入。MUSIC_ROOT 必须与 Songloft 返回的音乐绝对路径一致，不能是磁盘根目录。HOME_UID 和 HOME_GID 为有曲库读写权限的非 root 用户和组。HOME_STATE 保存家庭设置，请勿放入曲库。使用原部署的 HTTPS 配置或按上文代理 /home/。
+
+## 从源码构建
+
+仅在使用 Git 源码时需要 Node 22.18+ 和 Python 3.12。根目录执行以下命令，再解压 artifacts/release/songloft-home.zip 进行安装。
+
+```sh
+cd plugins/miot
 npm ci
 npm ci --prefix frontend
-npm run build
+npm run build --ignore-scripts
 npm run validate
-# 产物 dist/miot.jsplugin.zip
-~~~
+cd ../..
+python3 deploy/package.py
+```
 
-## 2. 配置 Home
+## 排查与回退
 
-回到 Home 根目录，复制 .env.example 为 .env。将服务地址设为可信的 Songloft 地址，跨主机时使用 HTTPS，默认 http://127.0.0.1:58091，不带 API 后缀。SONGLOFT_USER 是唯一登录用户，需具备插件和曲库管理权限。密码仅在网页输入。HOME_TZ 使用 IANA 时区名。设备定时计划仍按宿主时区。
-
-MUSIC_ROOT 必须与 Songloft 返回的音乐绝对路径一致，不可指定整个磁盘。HOME_UID 和 HOME_GID 使用有曲库读写权限的非 root 数字用户和组。预先创建 HOME_STATE 并限制为该用户可读写，确保 Songloft 能读到新增音频。以下为默认路径示例，请替换 UID/GID。
-
-~~~sh
-sudo install -d -m 700 -o 1000 -g 1000 /var/lib/songloft-home
-docker compose config --quiet
-docker compose up -d --build
-docker compose ps
-curl -fsS http://127.0.0.1:58193/home/ | head
-~~~
-
-Home 监听本机 58193，插件无需访问这个端口。Songloft 可运行在独立容器中，确保 Home 能访问 API，并以同一绝对路径挂载曲库。不要公开 58193。
-
-## 3. 对外入口
-
-将 deploy/home.conf 的内容放入已有 HTTPS server 块，检查 nginx -t 后重载。只转发 /home/，禁止代理 /internal/。Secure Cookie 需要 HTTPS。首次登录后在设置中启用家庭模式并检查内容库，再用设置中的语音预览测试别名。将同一条口令说给音箱，核对是否双播、停后是否自行续播。
-
-- 没有受管设备时，先在插件后台添加音箱。启用家庭模式会影响同一插件实例下的所有设备。
-- 同步失败时核对家庭版 110、API 地址、设备和权限，修复后点重新同步。旧版 109 不兼容。首次测试可暂时停止 Home，验证插件仍能按已保存的别名点播，再启动 Home 检查记录。
-- 上传失败时检查两个进程的文件访问权限、FFmpeg、磁盘余量与代理请求体限制。永久删除会删除文件。
-- 启用 AI 前，先在插件后台配置模型，再到 Home 的 AI 伙伴选择角色，检查预算设置和价格。
-
-## 4. 退出测试
-
-执行 docker compose down，撤销单独添加的 Nginx 片段并检查重载。通过 Songloft 恢复原版插件与原配置。保留音乐和 Home 状态目录。无需回滚整个曲库数据库，恢复旧快照前先备份新数据。
+- 全新安装执行 `docker compose logs --tail=80 setup home`。若插件自动安装失败，可在插件管理中手工安装包内版本，再运行启动命令。现有服务只查看 compose.existing.yaml 对应的 home 日志。
+- 不能点播时依次检查服务器地址、插件状态、受管音箱、对话监听和家庭模式同步。先验证手机播放再测试语音。小米云可能先行响应。
+- 升级时保留 .env、安装目录名和数据卷。先备份，手工替换插件，再按原安装方式重建服务。旧版回调协议不再使用。
+- 回退前在 Home 关闭家庭模式，按需关闭语音监听。执行原 Compose 文件对应的 down，保留卷。恢复原插件、匹配的状态备份和原服务配置。全新部署的数据卷为 library、home-data、songloft-data，不要使用 down -v。
