@@ -150,11 +150,13 @@ function setup(step = 1) {
       btn("checkSpeaker", "已绑定，重新检测", "primary"));
   } else if (step === 2) {
     card("让小爱听懂别名", '<p>已选中 ' + e(T.name) + '。启用后，所有受管音箱都会收到曲目索引、别名和角色设置。未匹配的请求交给小爱。</p>' +
-      ((!D.listen || !D.voice) ? '<p>请在插件中打开对话监听和语音指令，否则无法语音点播。</p>' : '') +
+      ((!D.listen || !D.voice) ? '<label><input id="listenSetup" type="checkbox"> 同时开启语音点播</label><small>插件会读取所有受管音箱的小爱对话。留空可仅使用手机控制。</small>' : '') +
       btn("syncSetup", D.publishing ? "重新同步" : "启用家庭模式并同步", "primary") +
       btn("setup", "上一步"));
   } else {
-    card("试试第一本绘本", '<p>同步成功。去内容库上传音频，把别名设成「毛毛虫」，然后说“小爱同学，播放毛毛虫”。</p>' +
+    card("试试第一本绘本", (D.listen && D.voice ?
+      '<p>同步成功。去内容库上传音频，把别名设成「毛毛虫」，然后说“小爱同学，播放毛毛虫”。</p>' :
+      '<p>已同步。可以用手机播放。要按别名点播，请在设置中重新进入初次设置，勾选语音点播。</p>') +
       btn("finish:1", "去内容库", "primary") +
       row("finish:2", "设置 AI 伙伴", "选填 · 需先在插件配置模型，可能产生费用"));
   }
@@ -1154,7 +1156,12 @@ async function act(a) {
     return setup(2);
   }
   if (k === "syncSetup") {
+    const listen = $("#listenSetup")?.checked;
     await api("publish", {enabled:true});
+    if (listen) {
+      await api("voice", {on:true});
+      D.listen = D.voice = true;
+    }
     D.publishing = true;
     return setup(3);
   }

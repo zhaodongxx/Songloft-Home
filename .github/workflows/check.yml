@@ -41,8 +41,8 @@ jobs:
           cd /tmp/kit
           export ADMIN_PASSWORD=$(openssl rand -hex 24)
           docker compose config --quiet
-          docker compose up -d --build
-          curl -fsS --retry 15 --retry-connrefused http://127.0.0.1:58193/home/ >/dev/null
+          docker compose up -d --build || { docker compose logs setup home; exit 1; }
+          curl -fsS --retry 8 --retry-delay 2 --retry-connrefused http://127.0.0.1:58193/home/ >/dev/null
           docker compose run --rm setup
           docker compose exec -T -e ADMIN_PASSWORD home python - < deploy/smoke.py
       - uses: actions/upload-artifact@v4

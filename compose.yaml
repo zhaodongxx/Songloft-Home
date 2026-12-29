@@ -1,6 +1,6 @@
 services:
   songloft:
-    image: songloft/songloft:2.13.17-full
+    image: songloft/songloft:2.13.17
     restart: unless-stopped
     ports:
       - "127.0.0.1:58091:58091"

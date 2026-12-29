@@ -1,7 +1,7 @@
 <p align="center"><img src="frontend/mark.svg" width="72" alt=""></p>
 <h1 align="center">Songloft Home</h1>
-<p align="center"><strong>手机整理故事，小爱负责播放。</strong><br>给小米音箱用的家庭音频库，支持绘本、儿歌、睡前歌单和可选的 AI 伙伴。</p>
-<p align="center"><a href="#怎么安装">开始使用</a> · <a href="https://github.com/zhaodongxx/songloft-plugin-miot">小米插件</a> · <a href="docs/install.md">部署指南</a> · <a href="README.en.md">English</a></p>
+<p align="center"><strong>让小爱音箱成为孩子的私人故事机。</strong><br>给小米音箱用的家庭音频库，支持绘本、儿歌、睡前歌单和可选的 AI 伙伴。</p>
+<p align="center"><a href="#怎么安装">开始使用</a> · <a href="https://github.com/zhaodongxx/Songloft-Home/releases/latest">下载安装包</a> · <a href="docs/install.md">部署指南</a> · <a href="README.en.md">English</a></p>
 
 孩子记不住《饥饿的毛毛虫》的全名，只会说“毛毛虫”。你可以在手机上给录音加个别名，下次孩子说 **“小爱同学，播放毛毛虫”**，音箱就能优先从家里的曲库找这段录音。
 
@@ -26,48 +26,38 @@
 
 ## 怎么安装
 
-准备好 [Songloft](https://github.com/songloft-org/songloft) 和兼容的小米音箱后，按顺序安装两个组件。
+你需要一台运行 Docker Compose v2 和 Python 3 的 Linux 主机、一台兼容的小米音箱，以及音箱能访问的音乐服务地址。普通点播不需要 AI 密钥。
 
-1. **[小米音箱插件](https://github.com/zhaodongxx/songloft-plugin-miot)** 连接音箱，处理语音和播放。
-2. **Home 手机管理端** 负责上传和整理音频，维护别名、标签与角色，并将它们同步给插件。只装插件时，音箱还不知道「毛毛虫」指哪一条录音。
+从 [Releases](https://github.com/zhaodongxx/Songloft-Home/releases) 下载 **songloft-home.zip** 并解压。这个包里已经有配套插件。开发版可从 [Actions](https://github.com/zhaodongxx/Songloft-Home/actions/workflows/check.yml) 下载成功运行的 songloft-home 产物，解开外层后再解压同名安装包。
 
-> **已有官方 MIoT 插件？** 家庭版使用相同的 miot 入口。请先备份插件包和配置，再替换安装。两版不能同时启用。建议先在测试环境验证你的型号和固件。
+### 第一次使用
 
-### ① 安装插件
+在解压目录中执行以下命令，按提示设置管理员密码。
 
-在 [自动构建列表](https://github.com/zhaodongxx/Songloft-Home/actions/workflows/check.yml) 中打开本版本成功的运行，登录 GitHub 后下载 **miot-home** 构建产物。解开外层压缩包，把里面的 **miot.jsplugin.zip** 原样上传到 Songloft 插件管理页。没有 GitHub 账号可按[源码构建步骤](docs/install.md)操作。
+```sh
+python3 deploy/install.py
+```
 
-确认受管音箱可用，先测试原有播放和语音控制。
+1. 等待曲库、插件和 Home 启动。打开服务器本机的 [Songloft](http://localhost:58091)，用 admin 和刚设置的密码登录。在「插件管理 → 家庭音箱」绑定小米账号和音箱。
+2. 打开 [Home](http://localhost:58193/home/)，用相同密码登录。选中音箱，按需勾选语音点播，启用家庭模式。
+3. 在内容库上传第一段录音，用手机试播。需要语音时，再试一句「播放毛毛虫」。
 
-### ② 部署 Home 手机管理端
+**在手机或远程服务器使用？** 上面的 localhost 只代表服务器本机。默认不向局域网或公网开放端口。请按[安装指南](docs/install.md#远程访问与音箱取流)配置 HTTPS 和音箱的取流地址。
 
-准备一台 Linux 主机、Docker Compose、可写的音乐目录和 HTTPS 反向代理。Home 需要能访问 Songloft API 和同一份音乐文件。
+### 已经有 Songloft
 
-~~~sh
-git clone https://github.com/zhaodongxx/Songloft-Home.git
-cd Songloft-Home
-cp .env.example .env
-# 按部署指南修改 .env，创建状态目录并确认音乐目录权限
-docker compose config --quiet
-docker compose up -d --build
-~~~
+保留现有曲库。先备份原插件和数据，用包内的 miot.jsplugin.zip 替换原插件，再按[已有服务接入步骤](docs/install.md#接入已有-songloft)准备环境变量并启动 Home。不要再启动一套曲库。
 
-按[部署指南](docs/install.md)配置反向代理，在手机访问站点的 `/home/`。用指定 Songloft 账号密码登录，打开「设置 → 家庭模式 → 启用并同步」。
+## 常见问题
 
-## 别名如何同步到音箱？
+**小爱会接管所有问题吗？** 家庭模式按匹配结果分流。家居控制、天气和没有可靠匹配的请求留给小爱。小米云可能先发声，具体表现取决于设备和固件。
 
-Home 主动把家庭配置和曲目索引写入插件，音箱收到指令时由插件直接读取自己的存储和 Songloft 曲库。音频文件只保留在 Songloft。插件不访问 Home，也不需要填写 Home 地址。
+**需要一直开着手机吗？** 不需要。插件会保留 Home 同步的别名和规则。改完曲库可以在「设置 → 家庭模式」重新同步。
 
-- **停止 Home 服务**　已同步的别名、标签和角色继续生效。手机管理入口暂不可用。Songloft、小米服务和所选的 AI 服务仍需正常运行。
-- **改了曲库**　打开 Home 刷新，或在家庭模式里点「重新同步」。未同步的新增内容可能无法按别名点播。
-- **想恢复原有语音行为**　在停掉 Home 前点「关闭家庭模式」。插件清除已发布的配置，恢复上游指令分发。Home 中的资料继续保留。
+**怎么关闭？** 在「设置 → 家庭模式」关闭同步以恢复插件原有指令。要停止读取对话，请在语音助手中单独关闭监听。
 
-## 版本与已知限制
+## 项目说明
 
-Home **0.2.0-beta** 配套 [家庭插件 2026.12.29.110](https://github.com/zhaodongxx/songloft-plugin-miot/commit/9551aa5005e4153de0c1470293c17e1bf554ea42)。升级旧版请阅读[迁移说明](CHANGELOG.md)。
+Home 与 [小米音箱插件](plugins/miot) 在这里统一构建和发布。[Songloft](https://github.com/songloft-org/songloft) 提供底层曲库。感谢 [MIoT 原作者](https://github.com/songloft-org/songloft-plugin-miot) 和社区贡献者。本项目为非官方社区扩展。
 
-- 小米智能音箱 Pro 是主要开发目标。小米云可能先开始回答，不同固件的打断和续播表现需要实测。
-- Home 为单管理账号设计。只开放 HTTPS 下的 /home/。语音识别依赖小米服务，AI 角色可选。详见[隐私说明](SECURITY.md)。
-- 插件暂存最近 720 条事件，优先保留对话用量和分流记录。长期关闭 Home 或插件异常退出可能缺少部分收听统计。费用按配置估算。
-
-感谢 [Songloft](https://github.com/songloft-org/songloft) 与 [官方 MIoT 插件](https://github.com/songloft-org/songloft-plugin-miot) 提供音乐服务和设备能力。本项目为非官方社区扩展。欢迎[反馈设备兼容性](CONTRIBUTING.md) · [Apache-2.0](LICENSE)
+[安装与升级](docs/install.md) · [隐私与安全](SECURITY.md) · [开发与来源](CONTRIBUTING.md) · [更新记录](CHANGELOG.md) · [许可证](LICENSE)
