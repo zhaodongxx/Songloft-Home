@@ -1,0 +1,48 @@
+name: Home checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  beta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tests/home_test.py && python tests/bridge_test.py
+      - run: node --check frontend/home.js && node --check frontend/family.js
+      - run: docker compose --env-file .env.example config --quiet
+      - run: docker build -t songloft-home:test .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: songloft-home
+          include-hidden-files: true
+          path: |
+            docs/
+            .dockerignore
+            backend/*.py
+            frontend/
+            deploy/
+            .env.example
+            compose.yaml
+            Dockerfile
+            README.md
+            LICENSE
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: zhaodongxx/songloft-plugin-miot
+          ref: 84f907c38fcb166226d8f6010709aca73fe1c5af
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm ci --prefix frontend && npm run build && npm run validate
+      - run: node --experimental-strip-types --test tests/custom_voice_commands.test.mjs tests/home_family.test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: miot-home
+          path: dist/miot.jsplugin.zip
