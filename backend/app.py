@@ -368,6 +368,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(
                 dict(
                     devices=devices,
+                    hostStatus=c.get("server_host_status"),
                     publishing=active, syncWarning=warning,
                     policies=policies,
                     **insights.handle("config", {}),

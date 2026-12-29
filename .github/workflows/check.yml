@@ -51,7 +51,8 @@ jobs:
           name: songloft-home
           path: artifacts/release/*
   release:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'release: v'))
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'release: v'))
     needs: check
     runs-on: ubuntu-latest
     permissions:

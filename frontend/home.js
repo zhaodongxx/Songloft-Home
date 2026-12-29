@@ -146,8 +146,10 @@ function setup(step = 1) {
   if (step === 1) {
     const list = D.devices.map((d,i) => row("pickSpeaker:"+i, e(d.name),
       "用这台音箱播放", d.device_id === T?.device_id ? "✓" : "›")).join("");
-    card("选择家里的音箱", list || '<p>已连接曲库和插件。请在 Songloft 的插件管理中打开「家庭音箱」，登录小米账号，将音箱设为受管设备，再回到这里。</p>' +
-      btn("checkSpeaker", "已绑定，重新检测", "primary"));
+    const notice = ["loopback","empty"].includes(D.hostStatus) ?
+      '<p>音箱还不能读取曲库。请在家庭音箱插件中设置音箱能访问的服务器地址，不能填 localhost。</p>' : "";
+    card("选择家里的音箱", notice + (list || '<p>已连接曲库和插件。请在 Songloft 的插件管理中打开「家庭音箱」，登录小米账号，将音箱设为受管设备，再回到这里。</p>' +
+      btn("checkSpeaker", "已绑定，重新检测", "primary")));
   } else if (step === 2) {
     card("让小爱听懂别名", '<p>已选中 ' + e(T.name) + '。启用后，所有受管音箱都会收到曲目索引、别名和角色设置。未匹配的请求交给小爱。</p>' +
       ((!D.listen || !D.voice) ? '<label><input id="listenSetup" type="checkbox"> 同时开启语音点播</label><small>插件会读取所有受管音箱的小爱对话。留空可仅使用手机控制。</small>' : '') +

@@ -25,7 +25,15 @@ if(file==="publish"){mock.init.publishing=r.request().postDataJSON().enabled;ret
 if(["queue","mode","control","deleteTrack","create","add","newtag"].includes(file))sent.push([file,r.request().postDataJSON()])
 if(file.startsWith("art?"))return r.fulfill({path:"frontend/land.svg"})
 return fs.existsSync("frontend/"+file)?r.fulfill({path:"frontend/"+file}):r.fulfill({json:mock[file]||{}})})
+const managed=mock.init.devices
+mock.init.devices=[]
+mock.init.hostStatus="empty"
 await p.goto("https://home.test/home/")
+await p.waitForSelector('[data-a="checkSpeaker"]')
+assert((await p.locator("#view").innerText()).includes("localhost"))
+mock.init.devices=managed
+mock.init.hostStatus="ok"
+await p.click('[data-a="checkSpeaker"]')
 await p.click('[data-a="pickSpeaker:0"]')
 assert(!await p.isChecked("#listenSetup"))
 await p.check("#listenSetup")
