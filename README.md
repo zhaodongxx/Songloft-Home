@@ -1,7 +1,7 @@
 <p align="center"><img src="frontend/mark.svg" width="72" alt=""></p>
 <h1 align="center">Songloft Home</h1>
 <p align="center"><strong>手机整理故事，小爱负责播放。</strong><br>给小米音箱用的家庭音频库，支持绘本、儿歌、睡前歌单和可选的 AI 伙伴。</p>
-<p align="center"><a href="#怎么安装">开始使用</a> · <a href="https://github.com/zhaodongxx/songloft-plugin-miot/tree/home/realtime">小米插件</a> · <a href="docs/install.md">部署指南</a> · <a href="README.en.md">English</a></p>
+<p align="center"><a href="#怎么安装">开始使用</a> · <a href="https://github.com/zhaodongxx/songloft-plugin-miot">小米插件</a> · <a href="docs/install.md">部署指南</a> · <a href="README.en.md">English</a></p>
 
 孩子记不住《饥饿的毛毛虫》的全名，只会说“毛毛虫”。你可以在手机上给录音加个别名，下次孩子说 **“小爱同学，播放毛毛虫”**，音箱就能优先从家里的曲库找这段录音。
 
@@ -26,12 +26,10 @@
 
 ## 怎么安装
 
-**先选你需要的功能。** 两种方式都需要已有的 [Songloft](https://github.com/songloft-org/songloft) 和兼容的小米音箱。
+准备好 [Songloft](https://github.com/songloft-org/songloft) 和兼容的小米音箱后，按顺序安装两个组件。
 
-| 我想做什么 | 安装什么 |
-| --- | --- |
-| 使用原插件页面、音箱控制和原有语音指令 | 只装 [家庭增强插件](https://github.com/zhaodongxx/songloft-plugin-miot/tree/home/realtime)，无需 Home |
-| 用手机上传、设别名、管理角色和查看收听统计 | 再安装本仓库的 Home，按需启用家庭模式 |
+1. **[小米音箱插件](https://github.com/zhaodongxx/songloft-plugin-miot)** 连接音箱，处理语音和播放。
+2. **Home 手机管理端** 负责上传和整理音频，维护别名、标签与角色，并将它们同步给插件。只装插件时，音箱还不知道「毛毛虫」指哪一条录音。
 
 > **已有官方 MIoT 插件？** 家庭版使用相同的 miot 入口。请先备份插件包和配置，再替换安装。两版不能同时启用。建议先在测试环境验证你的型号和固件。
 
@@ -39,9 +37,9 @@
 
 在 [自动构建列表](https://github.com/zhaodongxx/Songloft-Home/actions/workflows/check.yml) 中打开本版本成功的运行，登录 GitHub 后下载 **miot-home** 构建产物。解开外层压缩包，把里面的 **miot.jsplugin.zip** 原样上传到 Songloft 插件管理页。没有 GitHub 账号可按[源码构建步骤](docs/install.md)操作。
 
-确认受管音箱可用，先测试原有播放和语音控制。只需要插件的用户到这里就可以了。
+确认受管音箱可用，先测试原有播放和语音控制。
 
-### ② 可选安装手机端
+### ② 部署 Home 手机管理端
 
 准备一台 Linux 主机、Docker Compose、可写的音乐目录和 HTTPS 反向代理。Home 需要能访问 Songloft API 和同一份音乐文件。
 
@@ -56,9 +54,9 @@ docker compose up -d --build
 
 按[部署指南](docs/install.md)配置反向代理，在手机访问站点的 `/home/`。用指定 Songloft 账号密码登录，打开「设置 → 家庭模式 → 启用并同步」。
 
-## 关掉 Home，还能听吗？
+## 别名如何同步到音箱？
 
-**可以。** Home 主动把家庭配置和曲目索引写入插件，音箱收到指令时由插件直接读取自己的存储和 Songloft 曲库。音频文件只保留在 Songloft。插件不访问 Home，也不需要填写 Home 地址。
+Home 主动把家庭配置和曲目索引写入插件，音箱收到指令时由插件直接读取自己的存储和 Songloft 曲库。音频文件只保留在 Songloft。插件不访问 Home，也不需要填写 Home 地址。
 
 - **停止 Home 服务**　已同步的别名、标签和角色继续生效。手机管理入口暂不可用。Songloft、小米服务和所选的 AI 服务仍需正常运行。
 - **改了曲库**　打开 Home 刷新，或在家庭模式里点「重新同步」。未同步的新增内容可能无法按别名点播。
@@ -66,7 +64,7 @@ docker compose up -d --build
 
 ## 版本与已知限制
 
-Home **0.2.0-beta** 配套 [家庭插件 2026.12.29.110](https://github.com/zhaodongxx/songloft-plugin-miot/commit/cfefbaabfb2fa82c07788e48f78051b055683a33)。升级旧版请阅读[迁移说明](CHANGELOG.md)。
+Home **0.2.0-beta** 配套 [家庭插件 2026.12.29.110](https://github.com/zhaodongxx/songloft-plugin-miot/commit/9551aa5005e4153de0c1470293c17e1bf554ea42)。升级旧版请阅读[迁移说明](CHANGELOG.md)。
 
 - 小米智能音箱 Pro 是主要开发目标。小米云可能先开始回答，不同固件的打断和续播表现需要实测。
 - Home 为单管理账号设计。只开放 HTTPS 下的 /home/。语音识别依赖小米服务，AI 角色可选。详见[隐私说明](SECURITY.md)。

@@ -3,13 +3,13 @@
 ## 1. 确认前提
 
 - 备份 Songloft 数据库、音乐目录、原插件包与插件配置。选择一个测试音箱。家庭版与官方版共享 miot 入口，不能同时安装。
-- 安装 [家庭版](https://github.com/zhaodongxx/songloft-plugin-miot/tree/home/realtime) 的 miot.jsplugin.zip。在 Songloft 插件管理页上传，完成小米账号登录并指定受管设备。插件清单声明最低宿主 2.13.17，实际还需支持插件 SDK 2.32.0。首次测试不要启用 AI。
+- 安装 [家庭版](https://github.com/zhaodongxx/songloft-plugin-miot) 的 miot.jsplugin.zip。在 Songloft 插件管理页上传，完成小米账号登录并指定受管设备。插件清单声明最低宿主 2.13.17，实际还需支持插件 SDK 2.32.0。首次测试不要启用 AI。
 - 从源码编译插件可在 Node 22.18+ 环境按下面命令执行，若使用配套离线包可直接取出插件。
 
 ~~~sh
-git clone -b home/realtime https://github.com/zhaodongxx/songloft-plugin-miot.git
+git clone https://github.com/zhaodongxx/songloft-plugin-miot.git
 cd songloft-plugin-miot
-git checkout cfefbaabfb2fa82c07788e48f78051b055683a33
+git checkout 9551aa5005e4153de0c1470293c17e1bf554ea42
 npm ci
 npm ci --prefix frontend
 npm run build
