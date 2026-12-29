@@ -1,0 +1,25 @@
+services:
+  home:
+    build: .
+    restart: unless-stopped
+    network_mode: host
+    user: "${HOME_UID:?set HOME_UID}:${HOME_GID:?set HOME_GID}"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      SONGLOFT_USER: ${SONGLOFT_USER:-admin}
+      SONGLOFT_URL: ${SONGLOFT_URL}
+      MUSIC_ROOT: ${MUSIC_ROOT}
+      HOME_STATE: /state
+      HOME_TZ: ${HOME_TZ}
+    volumes:
+      - type: bind
+        source: ${MUSIC_ROOT:?set MUSIC_ROOT}
+        target: ${MUSIC_ROOT}
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${HOME_STATE:?set HOME_STATE}
+        target: /state
+        bind: {create_host_path: false}

@@ -1,48 +1,73 @@
-name: Home checks
-on: [push, pull_request]
+name: Home
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  beta:
+  check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python tests/home_test.py && python tests/bridge_test.py
-      - run: node --check frontend/home.js && node --check frontend/family.js
-      - run: docker compose --env-file .env.example config --quiet
-      - run: docker build -t songloft-home:test .
-      - uses: actions/upload-artifact@v4
-        with:
-          name: songloft-home
-          include-hidden-files: true
-          path: |
-            docs/
-            .dockerignore
-            backend/*.py
-            frontend/
-            deploy/
-            .env.example
-            compose.yaml
-            Dockerfile
-            README.md
-            LICENSE
-  plugin:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: zhaodongxx/songloft-plugin-miot
-          ref: 9551aa5005e4153de0c1470293c17e1bf554ea42
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci && npm ci --prefix frontend && npm run build && npm run validate
-      - run: node --experimental-strip-types --test tests/custom_voice_commands.test.mjs tests/home_family.test.mjs
+      - name: Home and setup tests
+        run: |
+          python tests/home_test.py
+          python tests/bridge_test.py
+          python tests/bootstrap_test.py
+          node --check frontend/home.js
+          node --check frontend/family.js
+          docker compose -f compose.existing.yaml --env-file .env.example config --quiet
+      - name: Build and validate bundled plugin
+        working-directory: plugins/miot
+        run: |
+          npm ci
+          npm ci --prefix frontend
+          npm run build --ignore-scripts
+          npm run validate
+          node --experimental-strip-types --test tests/custom_voice_commands.test.mjs tests/home_family.test.mjs
+      - name: Package
+        run: python deploy/package.py
+      - name: Fresh install from kit and restart
+        run: |
+          mkdir -p /tmp/kit
+          unzip -q artifacts/release/songloft-home.zip -d /tmp/kit
+          cd /tmp/kit
+          export ADMIN_PASSWORD=$(openssl rand -hex 24)
+          docker compose config --quiet
+          docker compose up -d --build
+          curl -fsS --retry 15 --retry-connrefused http://127.0.0.1:58193/home/ >/dev/null
+          docker compose run --rm setup
+          docker compose exec -T -e ADMIN_PASSWORD home python - < deploy/smoke.py
       - uses: actions/upload-artifact@v4
         with:
-          name: miot-home
-          path: dist/miot.jsplugin.zip
+          name: songloft-home
+          path: artifacts/release/*
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: songloft-home
+          path: release
+      - name: Publish tested version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd release
+          sha256sum -c SHA256SUMS
+          version=$(cat ../VERSION)
+          gh release create "v$version" --target "$GITHUB_SHA" --title "Songloft Home $version" --notes "首次安装请下载 songloft-home.zip。已有 Songloft 用户请按安装指南备份后升级。包含配套小米插件，真机兼容性请先自行验证。" songloft-home.zip compose.yaml miot.jsplugin.zip SHA256SUMS

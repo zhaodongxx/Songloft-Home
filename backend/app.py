@@ -200,7 +200,7 @@ def pull(mi,device):
 
 def publish(mi, device, enabled):
     result=mi("family",dict(**device,op="publishProfile",profile=insights.profile() if enabled else None))
-    check(result.get("saved") is True,"请检查家庭版插件是否已升级到 110")
+    check(result.get("saved") is True,"请安装当前 Home 发布包中的配套插件")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -795,4 +795,4 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     insights.STATE.mkdir(parents=True,exist_ok=True)
     insights.init()
-    ThreadingHTTPServer(("127.0.0.1", 58193), Handler).serve_forever()
+    ThreadingHTTPServer((os.getenv("HOME_BIND","127.0.0.1"), 58193), Handler).serve_forever()

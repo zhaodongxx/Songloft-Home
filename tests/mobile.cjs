@@ -8,7 +8,7 @@ p.setDefaultTimeout(4500)
 let errors=[]
 p.on("pageerror",x=>errors.push(x.message))
 const catalog=[{id:1,title:"小星星",artist:"演示",tags:"儿歌",duration:120}]
-const mock={init:{prefs:{roles:[{name:"小智",on:true,prompt:"讲故事",desc:"家庭助手"},...Array.from({length:12},(_,i)=>({name:"角色"+i,desc:"我是一个角色",on:false}))],prices:[2,.04,8],budget:10},spent:1,policies:{test:{mode:"family",triggers:["小智"]}},devices:[{name:"Xiaomi 智能音箱 Pro",device_id:"test"}],lists:[{name:"收藏",type:"normal",id:1,song_count:0}],commands:[],voice:true,listen:true,chat:true},status:{player:{volume:22},timer:{}},catalog,history:{history:[{user:"为什么",role:"小智",assistant:"测试",created_at:Date.now()}]},jobs:[],recent:[],config:{today:"2026-12-27",spent:1},stats:{started:"2026-12-27",items:catalog,calls:[{n:2,role:"小智",chats:1,cost:1,model:"deepseek-flash"}],plays:[{song:1,n:2,day:"2026-12-27",hour:12,secs:133,done:1}],routes:[{route:"miss",word:"测试点播",n:2}],wanted:[]},family:{policy:{mode:"family",triggers:["小智"]},history:[],steps:[],route:"native",reason:"交给小米"}}
+const mock={init:{publishing:false,prefs:{roles:[{name:"小智",on:true,prompt:"讲故事",desc:"家庭助手"},...Array.from({length:12},(_,i)=>({name:"角色"+i,desc:"我是一个角色",on:false}))],prices:[2,.04,8],budget:10},spent:1,policies:{test:{mode:"family",triggers:["小智"]}},devices:[{name:"Xiaomi 智能音箱 Pro",device_id:"test"}],lists:[{name:"收藏",type:"normal",id:1,song_count:0}],commands:[],voice:true,listen:true,chat:true},status:{player:{volume:22},timer:{}},catalog,history:{history:[{user:"为什么",role:"小智",assistant:"测试",created_at:Date.now()}]},jobs:[],recent:[],config:{today:"2026-12-27",spent:1},stats:{started:"2026-12-27",items:catalog,calls:[{n:2,role:"小智",chats:1,cost:1,model:"deepseek-flash"}],plays:[{song:1,n:2,day:"2026-12-27",hour:12,secs:133,done:1}],routes:[{route:"miss",word:"测试点播",n:2}],wanted:[]},family:{policy:{mode:"family",triggers:["小智"]},history:[],steps:[],route:"native",reason:"交给小米"}}
 mock.init.lists.push({id:16,type:"normal",name:"成都",song_count:0},{id:17,type:"normal",name:"音频",song_count:29})
 mock.members={ids:[1]}
 mock.create={id:42}
@@ -25,6 +25,12 @@ if(["queue","mode","control","deleteTrack","create","add","newtag"].includes(fil
 if(file.startsWith("art?"))return r.fulfill({path:"frontend/land.svg"})
 return fs.existsSync("frontend/"+file)?r.fulfill({path:"frontend/"+file}):r.fulfill({json:mock[file]||{}})})
 await p.goto("https://home.test/home/")
+await p.click('[data-a="pickSpeaker:0"]')
+await p.click('[data-a="syncSetup"]')
+await p.waitForSelector('[data-a="finish:1"]')
+assert(mock.init.publishing)
+mock.init.publishing=false
+await p.click('[data-a="later"]')
 await p.waitForSelector("#player .idle")
 const click=a=>p.click('[data-a="'+a+'"]')
 const tap=a=>p.click('#tray [data-t="'+a+'"]')

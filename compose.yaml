@@ -1,25 +1,60 @@
 services:
+  songloft:
+    image: songloft/songloft:2.13.17-full
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:58091:58091"
+    environment:
+      ADMIN_USERNAME: ${SONGLOFT_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?run python3 deploy/install.py first}
+      PUID: "1000"
+      PGID: "1000"
+      TZ: ${HOME_TZ:-Asia/Shanghai}
+      MUSIC_DIR: /app/music
+    volumes:
+      - library:/app/music
+      - songloft-data:/app/data
+  setup:
+    image: python:3.12-slim
+    depends_on: [songloft]
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      ADMIN_USERNAME: ${SONGLOFT_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?missing admin password}
+    volumes:
+      - ./deploy/bootstrap.py:/bootstrap.py:ro
+      - type: bind
+        source: ./miot.jsplugin.zip
+        target: /miot.jsplugin.zip
+        read_only: true
+        bind: {create_host_path: false}
+    command: ["python", "-B", "/bootstrap.py"]
   home:
     build: .
+    depends_on:
+      setup:
+        condition: service_completed_successfully
     restart: unless-stopped
-    network_mode: host
-    user: "${HOME_UID:?set HOME_UID}:${HOME_GID:?set HOME_GID}"
+    ports:
+      - "127.0.0.1:58193:58193"
+    user: "1000:1000"
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     environment:
+      HOME_BIND: 0.0.0.0
+      SONGLOFT_URL: http://songloft:58091
       SONGLOFT_USER: ${SONGLOFT_USER:-admin}
-      SONGLOFT_URL: ${SONGLOFT_URL}
-      MUSIC_ROOT: ${MUSIC_ROOT}
+      MUSIC_ROOT: /app/music
       HOME_STATE: /state
-      HOME_TZ: ${HOME_TZ}
+      HOME_TZ: ${HOME_TZ:-Asia/Shanghai}
     volumes:
-      - type: bind
-        source: ${MUSIC_ROOT:?set MUSIC_ROOT}
-        target: ${MUSIC_ROOT}
-        bind: {create_host_path: false}
-      - type: bind
-        source: ${HOME_STATE:?set HOME_STATE}
-        target: /state
-        bind: {create_host_path: false}
+      - library:/app/music
+      - home-data:/state
+volumes:
+  library:
+  songloft-data:
+  home-data:

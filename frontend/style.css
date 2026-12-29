@@ -1801,3 +1801,9 @@ dialog:has(.studio) {
     width: 40px;
   }
 }
+
+.welcome { display:grid; gap:14px; margin:24px auto; max-width:440px; padding:24px }
+.welcome h1,.welcome p { margin:0 }
+.welcome progress { width:100%; accent-color:var(--green); height:7px }
+.welcome button { min-height:48px; width:100%; white-space:normal; overflow-wrap:anywhere }
+.welcome small { color:var(--green); font-weight:600 }

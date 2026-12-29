@@ -133,7 +133,33 @@ function login() {
     }
   };
 }
-async function init() {
+function setup(step = 1) {
+  close();
+  nav.hidden = device.hidden = true;
+  document.body.classList.remove("libraryOnly");
+  const card = (title, body) => {
+    view.innerHTML = '<section class="card welcome"><small>初次设置 · ' + step +
+      ' / 3</small><progress max="3" value="' + step + '"></progress><h1>' +
+      title + '</h1>' + body + btn("later", "稍后在设置中继续", "quiet") + '</section>';
+    window.scrollTo(0, 0);
+  };
+  if (step === 1) {
+    const list = D.devices.map((d,i) => row("pickSpeaker:"+i, e(d.name),
+      "用这台音箱播放", d.device_id === T?.device_id ? "✓" : "›")).join("");
+    card("选择家里的音箱", list || '<p>已连接曲库和插件。请在 Songloft 的插件管理中打开「家庭音箱」，登录小米账号，将音箱设为受管设备，再回到这里。</p>' +
+      btn("checkSpeaker", "已绑定，重新检测", "primary"));
+  } else if (step === 2) {
+    card("让小爱听懂别名", '<p>已选中 ' + e(T.name) + '。启用后，所有受管音箱都会收到曲目索引、别名和角色设置。未匹配的请求交给小爱。</p>' +
+      ((!D.listen || !D.voice) ? '<p>请在插件中打开对话监听和语音指令，否则无法语音点播。</p>' : '') +
+      btn("syncSetup", D.publishing ? "重新同步" : "启用家庭模式并同步", "primary") +
+      btn("setup", "上一步"));
+  } else {
+    card("试试第一本绘本", '<p>同步成功。去内容库上传音频，把别名设成「毛毛虫」，然后说“小爱同学，播放毛毛虫”。</p>' +
+      btn("finish:1", "去内容库", "primary") +
+      row("finish:2", "设置 AI 伙伴", "选填 · 需先在插件配置模型，可能产生费用"));
+  }
+}
+async function init(forceSetup = false) {
   const d = await api("init");
   D = d;
   T =
@@ -145,6 +171,8 @@ async function init() {
     T?.device_id,
   );
   device.hidden = !T;
+  if (forceSetup || (d.publishing === false && !localStorage.homeIntroduced))
+    return setup();
   nav.hidden = false;
   await show(page);
   if (d.syncWarning) toast(d.syncWarning);
@@ -983,6 +1011,7 @@ function reply() {
 function settings() {
   view.innerHTML =
     '<h1>家庭管理</h1><div class="card">' +
+    row("setup", "初次设置", "选择音箱、同步家庭模式") +
     row("devices", "音箱设备", e(T?.name || "未选择")) +
     row(
       "publishing",
@@ -1115,6 +1144,25 @@ let curr;
 async function act(a) {
   const [k, j] = a.split(":"),
     i = Number(j);
+  if (k === "setup") return setup();
+  if (k === "checkSpeaker") return init(true);
+  if (k === "pickSpeaker") {
+    T = D.devices[i];
+    device.value = localStorage.device = T.device_id;
+    P = {};
+    timer = {};
+    return setup(2);
+  }
+  if (k === "syncSetup") {
+    await api("publish", {enabled:true});
+    D.publishing = true;
+    return setup(3);
+  }
+  if (k === "later" || k === "finish") {
+    localStorage.homeIntroduced = "1";
+    page = k === "finish" ? i : 0;
+    return init();
+  }
   if ((k==="ask"||k==="match") && D.publishing===false) {
     return toast("请先到设置 → 家庭模式，启用并同步");
   }
@@ -1393,7 +1441,7 @@ async function act(a) {
             d.device_id === T?.device_id ? "当前播放目标" : "选择",
           ),
         )
-        .join("") || "请在原插件绑定音箱",
+        .join("") || "请在家庭音箱插件中绑定设备",
     );
   if (k === "target") {
     device.value = D.devices[i].device_id;

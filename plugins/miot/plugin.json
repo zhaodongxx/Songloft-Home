@@ -1,0 +1,34 @@
+{
+  "$schema": "https://raw.githubusercontent.com/songloft-org/plugin-toolchain/main/schemas/plugin.schema.json",
+  "name": "家庭音箱 · Home",
+  "version": "2026.12.29.111",
+  "description": "Songloft Home 非官方增强版，支持家庭曲库、语音分流与 AI 角色",
+  "author": "zhaodongxx (community fork of Songloft Team)",
+  "homepage": "https://github.com/zhaodongxx/Songloft-Home",
+  "license": "Apache-2.0",
+  "icon": "icon.svg",
+  "entryPath": "miot",
+  "main": "main.jsc",
+  "minHostVersion": "2.13.17",
+  "renderEngine": "lynx",
+  "permissions": [
+    "storage",
+    "songs.read",
+    "songs.write",
+    "playlists.read",
+    "playlists.write",
+    "inter-plugin",
+    "command",
+    "net",
+    "net:listen",
+    "transcode",
+    "websocket"
+  ],
+  "publicPaths": [
+    "/dlna",
+    "/miplay/live"
+  ],
+  "staticHash": false,
+  "entryHash": "1ba24a845a6815e90e3f777239f32de7311161b6c47052e2ada471974c2bc8b4",
+  "zipHash": "eaafb23d60cdf8f96d98eb2384fe58d7cc23ec8f28f8ee646794a99e5c219126"
+}
